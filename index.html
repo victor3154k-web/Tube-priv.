@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>MyTube Privado</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body { background:#000; color:#fff; font-family:Arial; margin:0 }
+header { padding:10px; background:#111; display:flex; justify-content:space-between }
+input, button { margin:5px; padding:8px }
+video { width:100%; max-height:80vh; margin-top:10px }
+</style>
+</head>
+<body>
+
+<header>
+<b>MyTube Privado</b>
+<button onclick="logout()">Sair</button>
+</header>
+
+<div id="login">
+<h3>Login</h3>
+<input id="email" placeholder="Email">
+<input id="senha" type="password" placeholder="Senha">
+<button onclick="login()">Entrar</button>
+<button onclick="register()">Criar conta</button>
+</div>
+
+<div id="app" style="display:none">
+<h3>Upload de vídeo</h3>
+<input type="file" id="file" accept="video/*">
+<button onclick="upload()">Enviar</button>
+
+<h3>Vídeos</h3>
+<div id="feed"></div>
+</div>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+<script>
+const firebaseConfig = {
+  apiKey: "SUA_API_KEY",
+  authDomain: "SEU_DOMINIO",
+  projectId: "SEU_PROJECT_ID",
+  storageBucket: "SEU_BUCKET",
+};
+firebase.initializeApp(firebaseConfig);
+
+const auth = firebase.auth();
+const storage = firebase.storage();
+const db = firebase.firestore();
+
+auth.onAuthStateChanged(user=>{
+  login.style.display = user ? "none" : "block";
+  app.style.display = user ? "block" : "none";
+  if(user) loadVideos();
+});
+
+function login(){
+  auth.signInWithEmailAndPassword(email.value, senha.value)
+}
+function register(){
+  auth.createUserWithEmailAndPassword(email.value, senha.value)
+}
+function logout(){
+  auth.signOut();
+}
+
+function upload(){
+  const f = file.files[0];
+  const ref = storage.ref(auth.currentUser.uid+"/"+Date.now()+f.name);
+  ref.put(f).then(snap=>{
+    snap.ref.getDownloadURL().then(url=>{
+      db.collection("videos").add({
+        uid: auth.currentUser.uid,
+        url
+      });
+      loadVideos();
+    });
+  });
+}
+
+function loadVideos(){
+  feed.innerHTML="";
+  db.collection("videos")
+    .where("uid","==",auth.currentUser.uid)
+    .onSnapshot(q=>{
+      feed.innerHTML="";
+      q.forEach(doc=>{
+        const v=document.createElement("video");
+        v.src=doc.data().url;
+        v.controls=true;
+        feed.appendChild(v);
+      });
+    });
+}
+</script>
+
+</body>
+</html>
